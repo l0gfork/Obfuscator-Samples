@@ -1,4 +1,4 @@
-﻿name: G123
+name: G123
 
 on:
   schedule:
@@ -20,6 +20,18 @@ jobs:
         with:
           fetch-depth: 0
 
+      - name: Configure Git
+        run: |
+          git config user.name "G123"
+          git config user.email "G123@users.noreply.github.com"
+
+      - name: Smart Sync Upstream
+        run: |
+          git remote add upstream https://github.com/terrorlua/obfuscator-samples.git
+          git fetch upstream
+          UPSTREAM_BRANCH=$(git remote show upstream | sed -n '/HEAD branch/s/.*: //p')
+          git merge upstream/$UPSTREAM_BRANCH --allow-unrelated-histories -X theirs --no-edit || true
+
       - name: Set up Python
         uses: actions/setup-python@v5
         with:
@@ -27,11 +39,6 @@ jobs:
 
       - name: Install Aider
         run: pip install aider-chat
-
-      - name: Configure Git
-        run: |
-          git config user.name "G123"
-          git config user.email "G123@users.noreply.github.com"
 
       - name: G123
         env:
