@@ -10,4 +10,4 @@ A collection of Lua files run through different obfuscators, kept as raw ground 
 This is a repo that focuses on bringing updates and obsfucators when they come out or update. Many other of these obsfucator sample repos are very slow at keeping up, so I decided to make this, and an AI updates it by itself. This is a fork of [Terror Lua's Obsfucator Samples](https://github.com/terrorlua/obfuscator-samples).
 
 ## Extra
-Questions about a specific obfuscator's behavior, or a sample that turned out wrong, go to [Issues](https://github.com/l0gfork/Obfuscator-Samples/issues).
+Samples went wrong? Or suggest an obsfucator? [Issues](https://github.com/l0gfork/Obfuscator-Samples/issues).
