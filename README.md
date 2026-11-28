@@ -7,11 +7,7 @@ A collection of Lua files run through different obfuscators, kept as raw ground 
 
 ## Why this exists
 
-There's no shortage of tools that claim to detect or unpack a given obfuscator, but very few of them are built against confirmed samples of what that obfuscator actually outputs. This repo is that raw material: a script known to have come from Moonsec, Luraph, IronBrew, or any of the others listed below, with nothing else mixed in. Each folder holds obfuscated output only — no original source, no side-by-side diff. What you do with a sample is up to you: fingerprint it for a detector, feed it to a dumper you're writing, or reverse it by hand to understand how that specific obfuscator's VM is laid out.
-
-## Is this a fork?
-
-Yes, this is a fork of another repo, the goal of this is to give new samples more frequently.
+This is a repo that focuses on bringing updates and obsfucators when they come out or update. Many other of these obsfucator sample repos are very slow at keeping up, so I decided to make this, and an AI updates it by itself. This is a fork of [Terror Lua's Obsfucator Samples](https://github.com/terrorlua/obfuscator-samples).
 
 ## Extra
 Questions about a specific obfuscator's behavior, or a sample that turned out wrong, go to [Issues](https://github.com/l0gfork/Obfuscator-Samples/issues).
