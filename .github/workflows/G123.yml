@@ -1,4 +1,4 @@
-name: G123
+name: Sync Upstream
 
 on:
   schedule:
@@ -9,52 +9,25 @@ on:
 
 permissions:
   contents: write
-  pull-requests: write
 
 jobs:
-  g123:
+  sync-upstream:
     runs-on: ubuntu-latest
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
         with:
-          fetch-depth: 0
+          fetch-depth: 1
 
       - name: Configure Git
         run: |
-          git config user.name "G123"
-          git config user.email "G123@users.noreply.github.com"
+          git config user.name "Sync Upstream"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
 
-      - name: Smart Sync Upstream
+      - name: Sync Upstream
         run: |
           git remote add upstream https://github.com/terrorlua/obfuscator-samples.git
-          git fetch upstream
-          UPSTREAM_BRANCH=$(git remote show upstream | sed -n '/HEAD branch/s/.*: //p')
-          git merge upstream/$UPSTREAM_BRANCH --allow-unrelated-histories -X theirs --no-edit || true
-
-      - name: Set up Python
-        uses: actions/setup-python@v5
-        with:
-          python-version: '3.11'
-
-      - name: Install Aider
-        run: pip install aider-chat
-
-      - name: G123
-        env:
-          OPENROUTER_API_KEY: ${{ secrets.OPENROUTER_API_KEY }}
-        run: |
-          aider \
-            --model openrouter/qwen/qwen3-coder:free \
-            --yes-always \
-            --no-pretty \
-            --message "Review the repository for bugs, incomplete TODOs, or improvements. Implement one single high-impact improvement cleanly and commit it. If nothing needs changing, do nothing."
-
-      - name: Create Pull Request
-        uses: peter-evans/create-pull-request@v6
-        with:
-          commit-message: "G123"
-          title: "G123"
-          body: "G123"
-          branch: G123
-          delete-branch: true
+          UPSTREAM_BRANCH=$(git ls-remote --symref upstream HEAD | awk '/^ref:/ {sub(/refs\/heads\//, "", $2); print $2}')
+          git fetch --depth=1 upstream "$UPSTREAM_BRANCH"
+          git merge "upstream/$UPSTREAM_BRANCH" --allow-unrelated-histories -X theirs --no-edit || true
+          git push origin HEAD:main
