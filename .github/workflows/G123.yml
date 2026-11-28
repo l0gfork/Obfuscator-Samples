@@ -1,17 +1,20 @@
-name: Sync Upstream
+name: Hourly AI Sample Scraper
 
 on:
   schedule:
-    - cron: '0 */6 * * *'
-  issues:
-    types: [opened]
+    - cron: '0 * * * *'
   workflow_dispatch:
 
 permissions:
   contents: write
+  pull-requests: write
+
+concurrency:
+  group: hourly-ai-scraper
+  cancel-in-progress: false
 
 jobs:
-  sync-upstream:
+  scrape-samples:
     runs-on: ubuntu-latest
     steps:
       - name: Checkout repository
@@ -19,15 +22,25 @@ jobs:
         with:
           fetch-depth: 1
 
-      - name: Configure Git
-        run: |
-          git config user.name "Sync Upstream"
-          git config user.email "github-actions[bot]@users.noreply.github.com"
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
 
-      - name: Sync Upstream
-        run: |
-          git remote add upstream https://github.com/terrorlua/obfuscator-samples.git
-          UPSTREAM_BRANCH=$(git ls-remote --symref upstream HEAD | awk '/^ref:/ {sub(/refs\/heads\//, "", $2); print $2}')
-          git fetch --depth=1 upstream "$UPSTREAM_BRANCH"
-          git merge "upstream/$UPSTREAM_BRANCH" --allow-unrelated-histories -X theirs --no-edit || true
-          git push origin HEAD:main
+      - name: Install dependencies
+        run: pip install --quiet requests
+
+      - name: Discover and classify samples
+        env:
+          OPENROUTER_API_KEY: ${{ secrets.OPENROUTER_API_KEY }}
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: python .github/scripts/scraper.py
+
+      - name: Create Pull Request
+        uses: peter-evans/create-pull-request@v8
+        with:
+          commit-message: "Add newly discovered obfuscator samples"
+          title: "Auto: Add newly discovered obfuscator samples"
+          body: "Automatically discovered from ScriptBlox and GitHub, deduplicated, and AI-classified."
+          branch: auto-ai-samples
+          delete-branch: true
