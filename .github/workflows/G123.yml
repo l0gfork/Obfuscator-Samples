@@ -22,13 +22,29 @@ jobs:
         with:
           fetch-depth: 1
 
+      - name: Open Draft Pull Request
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          git config user.name "Hourly AI Sample Scraper"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+          git checkout -B auto-ai-samples
+          git commit --allow-empty -m "Start hourly sample scan"
+          git push -f origin auto-ai-samples
+          gh pr create \
+            --draft \
+            --base main \
+            --head auto-ai-samples \
+            --title "Auto: Add newly discovered obfuscator samples" \
+            --body "Scanning Web, ScriptBlox, and GitHub for unique Lua/Luau obfuscator samples..." || true
+
       - name: Set up Python
         uses: actions/setup-python@v5
         with:
           python-version: '3.12'
 
       - name: Install dependencies
-        run: pip install --quiet requests
+        run: pip install --quiet requests ddgs
 
       - name: Discover and classify samples
         env:
@@ -36,11 +52,16 @@ jobs:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: python .github/scripts/scraper.py
 
-      - name: Create Pull Request
-        uses: peter-evans/create-pull-request@v8
-        with:
-          commit-message: "Add newly discovered obfuscator samples"
-          title: "Auto: Add newly discovered obfuscator samples"
-          body: "Automatically discovered from ScriptBlox and GitHub, deduplicated, and AI-classified."
-          branch: auto-ai-samples
-          delete-branch: true
+      - name: Finalize Pull Request
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          if [ -n "$(git status --porcelain)" ]; then
+            git add -A
+            git commit -m "Add newly discovered obfuscator samples"
+            git push origin auto-ai-samples
+            gh pr ready auto-ai-samples || true
+          else
+            echo "No new samples found. Closing draft PR."
+            gh pr close auto-ai-samples --delete-branch || true
+          fi

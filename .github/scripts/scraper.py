@@ -5,6 +5,7 @@ import random
 import re
 from pathlib import Path
 import requests
+from ddgs import DDGS
 
 OUTPUT_ROOT = Path(".")
 MIN_BYTES = 800
@@ -14,6 +15,15 @@ MAX_NEW_PER_RUN = 10
 OPENROUTER_API_KEY = os.environ["OPENROUTER_API_KEY"]
 OPENROUTER_MODEL = os.environ.get("OPENROUTER_MODEL", "qwen/qwen3-coder:free")
 GITHUB_TOKEN = os.environ.get("GITHUB_TOKEN", "")
+
+WEB_QUERIES = [
+    '"This file was protected" "return(function(" site:pastebin.com',
+    '"This file was obfuscated" site:pastebin.com',
+    '"obfuscated using" "local " site:raw.githubusercontent.com',
+    '"obfuscator" "bit32" "string.char" site:pastebin.com',
+    '"return(function(" "string.byte" site:gist.github.com',
+    '"VM" "bytecode" "return(function(" site:pastebin.com',
+]
 
 GITHUB_QUERIES = [
     '"This file was protected" language:lua',
@@ -69,6 +79,31 @@ def looks_like_lua(content: bytes) -> bool:
     return any(k in text for k in ("function(", "local ", "return(", "loadstring"))
 
 
+def fetch_web_candidates(session: requests.Session) -> list[tuple[str, bytes]]:
+    candidates = []
+    queries = random.sample(WEB_QUERIES, k=2)
+
+    with DDGS() as ddgs:
+        for q in queries:
+            try:
+                results = ddgs.text(q, max_results=10) or []
+            except Exception:
+                continue
+
+            for r in results:
+                raw_url = to_raw_url(r.get("href", ""))
+                if not raw_url:
+                    continue
+                try:
+                    resp = session.get(raw_url, timeout=10)
+                    if resp.status_code == 200 and MIN_BYTES <= len(resp.content) <= MAX_BYTES:
+                        candidates.append((raw_url, resp.content))
+                except requests.RequestException:
+                    continue
+
+    return candidates
+
+
 def fetch_scriptblox_candidates(session: requests.Session) -> list[tuple[str, bytes]]:
     candidates = []
     pages = random.sample(range(1, 6), k=2)
@@ -95,8 +130,7 @@ def fetch_scriptblox_candidates(session: requests.Session) -> list[tuple[str, by
                 candidates.append((f"scriptblox:{item.get('slug', 'unknown')}", raw_bytes))
                 continue
 
-            urls = HTTPGET_RE.findall(code)
-            for u in urls[:2]:
+            for u in HTTPGET_RE.findall(code)[:2]:
                 raw_url = to_raw_url(u)
                 try:
                     r = session.get(raw_url, timeout=10)
@@ -114,8 +148,7 @@ def fetch_github_candidates(session: requests.Session) -> list[tuple[str, bytes]
     if GITHUB_TOKEN:
         headers["Authorization"] = f"Bearer {GITHUB_TOKEN}"
 
-    queries = random.sample(GITHUB_QUERIES, k=2)
-    for q in queries:
+    for q in random.sample(GITHUB_QUERIES, k=2):
         try:
             resp = session.get(
                 "https://api.github.com/search/code",
@@ -130,8 +163,7 @@ def fetch_github_candidates(session: requests.Session) -> list[tuple[str, bytes]
             continue
 
         for item in items:
-            html_url = item.get("html_url", "")
-            raw_url = to_raw_url(html_url)
+            raw_url = to_raw_url(item.get("html_url", ""))
             if not raw_url:
                 continue
             try:
@@ -149,7 +181,7 @@ def classify_with_ai(session: requests.Session, text: str, folders: list[str]) -
     folder_list = ", ".join(folders) if folders else "None"
     prompt = (
         "You are a Lua/Luau reverse engineer. Analyze this script snippet and determine:\n"
-        "1. Is it a genuine, complete obfuscated Lua/Luau script (not a plain script, deobfuscator, loader-only stub, or broken Snippet)?\n"
+        "1. Is it a genuine, complete obfuscated Lua/Luau script (not a plain script, deobfuscator, loader-only stub, or broken HTML)?\n"
         "2. What obfuscator created it?\n"
         f"Existing repository folders: [{folder_list}]\n"
         "If it matches an existing folder, return that exact folder name. Otherwise, invent a clean new folder name.\n\n"
@@ -194,7 +226,11 @@ def main() -> None:
     session = requests.Session()
     session.headers.update({"User-Agent": "Mozilla/5.0"})
 
-    candidates = fetch_scriptblox_candidates(session) + fetch_github_candidates(session)
+    candidates = (
+        fetch_web_candidates(session)
+        + fetch_scriptblox_candidates(session)
+        + fetch_github_candidates(session)
+    )
     random.shuffle(candidates)
 
     for source, data in candidates:
